@@ -1,0 +1,1 @@
+{"name":"credit-capability-review","version":"0.1.0","private":true,"scripts":{"test":"node --test Pruebas/contrato.test.cjs"},"dependencies":{"ajv":"8.20.0"}}
