@@ -1,0 +1,59 @@
+{
+  "solicitud": {
+    "version": "1.0",
+    "restaurantId": "LAB",
+    "terminalId": "A",
+    "operatorId": "OP",
+    "currency": "MXN",
+    "op": "payment.beforeConfirm",
+    "customerId": "C1",
+    "key": "K1",
+    "orderId": "O1",
+    "billId": "B1",
+    "attemptId": "A1",
+    "lineId": "L1",
+    "methodId": 1,
+    "amountCents": 16500
+  },
+  "aprobacion": {
+    "version": "1.0",
+    "restaurantId": "LAB",
+    "terminalId": "A",
+    "operatorId": "OP",
+    "currency": "MXN",
+    "op": "payment.beforeConfirm",
+    "customerId": "C1",
+    "key": "K1",
+    "orderId": "O1",
+    "billId": "B1",
+    "attemptId": "A1",
+    "lineId": "L1",
+    "methodId": 1,
+    "amountCents": 16500,
+    "result": {
+      "decision": "RESERVED",
+      "reservationId": "R1",
+      "expiresAtMs": 4102444800000
+    }
+  },
+  "rechazo": {
+    "version": "1.0",
+    "restaurantId": "LAB",
+    "terminalId": "A",
+    "operatorId": "OP",
+    "currency": "MXN",
+    "op": "payment.beforeConfirm",
+    "customerId": "C1",
+    "key": "K2",
+    "orderId": "O1",
+    "billId": "B1",
+    "attemptId": "A2",
+    "lineId": "L1",
+    "methodId": 1,
+    "amountCents": 99900,
+    "result": {
+      "decision": "DENIED",
+      "reason": "LIMIT"
+    }
+  }
+}
