@@ -1,0 +1,30 @@
+#dashboard{font-variant-numeric:tabular-nums}
+#dashboard .dashhead{margin:22px 0 12px}#dashboard .dashhead span,#dashboard p{font-size:14px}
+.dashcards,.dashgrid,.dashfacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.dashcard{padding:17px 19px;border-radius:13px;background:white;border:1px solid #dce4ee;overflow-wrap:anywhere}
+.dashcard strong{margin:3px 0;font-size:27px}.dashcard>div{font-size:13px;color:#546582}
+.dashcard:first-child{background:#193e97;color:white;border-color:#193e97}
+.dashcard:first-child :is(div,span){color:#e1ebff}.dashcard:nth-child(2) strong{color:#a53121}
+.financeFilter{margin:18px 0}.financeFilter label{font-weight:600;max-width:100%}
+.financeFilter select{margin-inline-start:6px;font-weight:400;max-width:100%}
+.dashgrid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
+.dashgrid article{padding:20px 24px}
+#dashboard p{padding:3px 0 12px}
+.dashline{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px;flex-wrap:wrap}
+.dashline.sum{font-weight:650;padding:10px 12px;border-radius:7px;margin-top:5px;color:#1543a7;background:#ecf3ff}
+.dashline.sum span,.dashline.check span{color:inherit}
+.methods{padding:4px 12px}.methods b{font-weight:500}
+#dashboard progress{display:block;border:0;width:100%;height:6px;appearance:none;margin-bottom:3px}
+#dashboard progress::-webkit-progress-bar{background:#edf1f7;border-radius:5px}
+#dashboard progress::-webkit-progress-value{background:#c44934;border-radius:5px}
+#dashboard progress.current::-webkit-progress-value{background:#13846c}
+#dashboard progress.grace::-webkit-progress-value{background:#b37c17}
+.dashline.check{padding:9px 12px;color:#11624e;background:#e5f6ef;border-radius:7px;margin:14px 0 6px}
+#dashboard .hint{font-size:12px;padding-bottom:0}
+.dashdetail>h2{margin:18px 20px 0}.dashdetail>p{margin-inline-start:20px}
+.dashdetail td,.dashdetail th{padding-block:10px}
+.dashExtra>td{background:#f4f8fe;white-space:normal}.dashfacts{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;margin:0 0 12px}
+.dashExtra table{margin-top:10px;background:white}
+@media(max-width:850px){.dashcards{grid-template-columns:repeat(2,minmax(0,1fr))}.dashgrid{grid-template-columns:minmax(0,1fr)}.dashcard strong{font-size:21px}.dashcard{padding:12px}.dashgrid article{padding:15px}.financeFilter select{display:block;margin:6px 0 0}#views button{padding:8px 6px;font-size:13px}}
+
+.dashgrid>*,.dashcards>*,.financeFilter{min-width:0;max-width:100%;overflow-wrap:anywhere}

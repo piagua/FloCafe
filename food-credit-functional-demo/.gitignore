@@ -1,0 +1,10 @@
+/Food_Credit/FloCafe/
+/Food_Credit/perfil/
+/Database/
+/Dependencias/
+/built.json
+/upstream.tar.gz
+.env*
+*.log
+*.sqlite*
+*.db*
