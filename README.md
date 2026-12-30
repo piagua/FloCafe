@@ -38,6 +38,114 @@
   </p>
 </div>
 
+## Food Credit — native accounts receivable (review proposal)
+
+[English](#english--review-summary) · [Español](#español--resumen-de-revisión) · [Original FloCafe documentation](#get-flocafe)
+
+> **Review branch only / Rama de revisión.** This is an independent, AI-assisted prototype for maintainer discussion in [issue #1448](https://github.com/FreeOpenSourcePOS/FloCafe/issues/1448), not an official FloCafe feature or a production release. No pull request has been opened for this proposal. The release links and CI badge above refer to upstream FloCafe, not to this prototype.
+>
+> Esta es una propuesta independiente, desarrollada con asistencia de IA, para discusión con los mantenedores. No es una función oficial ni una versión de producción. Los enlaces de descarga y el indicador de CI de arriba corresponden a FloCafe oficial.
+
+### English — review summary
+
+Food Credit lets a cashier settle all or part of a customer's bill on account and collect the debt later, without recording the collection as new sales revenue.
+
+**First-phase scope**
+
+- One native merchant SQLite database: migration 172 extends schema 171 without a second database or inferred historical debts.
+- Customer credit limit, suspension, outstanding balance, available credit, grace period and due dates on the 15th or last day of the business month.
+- A native checkout tender for on-account purchases, also usable with cash or other permitted tenders; the server checks the customer, permissions and available limit at settlement.
+- Idempotent repayments (cash or transfer), traceable receipts and reversal requests requiring a different authorized operator to decide.
+- Credit sales do not inflate expected cash. Cash repayments and compensating movements affect the drawer once; transfer repayments do not.
+- Integration with existing customers, checkout, reports, permissions, audit trail and 32 UI translation catalogs.
+
+Supplier payables, advanced portfolio reporting, external integrations and installers are outside this first contribution.
+
+**Where to review the changes**
+
+| Area | Documentation | Implementation |
+| --- | --- | --- |
+| Database, ledger and migration | [Customer receivables](docs/architecture/data-and-migrations.md#customer-receivables) | [Migration registry](main/db-extra-migrations.ts), [schema](main/customer-credit-schema.ts), [integration schema](main/customer-credit-integration-schema.ts) |
+| Credit rules and mixed payment | [Customer credit at checkout](docs/architecture/order-lifecycle.md#customer-credit-at-checkout) | [Policy](main/customer-credit-policy.ts), [credit engine](main/customer-credit.ts), [bill routes](main/routes/bills.ts) |
+| Repayments and reversals | [Bills API](docs/reference/api.md#bills) | [Credit routes](main/routes/customer-credit.ts), [customer credit UI](frontend/src/components/pos/CreditAccount.tsx) |
+| Permissions | [Customer credit permissions](docs/reference/roles-and-permissions.md#customer-credit) | [Shared permissions](shared/permissions.ts) |
+| Cash reconciliation | [Customer credit and cash reconciliation](docs/reference/product-invariants.md#customer-credit-and-cash-reconciliation) | [Drawer movements](main/services/cash-drawer-movements.ts), [cash close UI](frontend/src/components/dashboard/CashCloseModal.tsx) |
+| POS and localization | [Order lifecycle](docs/architecture/order-lifecycle.md) | [Payment modal](frontend/src/components/pos/PaymentModal.tsx), [translation catalogs](frontend/src/lib/i18n/messages/) |
+| Automated tests | [Customer credit](tests/customer-credit.test.ts), [policy](tests/credit-policy.test.ts), [checkout](tests/credit-checkout.test.ts) | [npm scripts](package.json) |
+
+The [reviewed source commit](https://github.com/piagua/FloCafe/commit/a4af42ce8f94aedda276168c59077e904f2f58f2) is based on upstream commit [ec5f19e](https://github.com/FreeOpenSourcePOS/FloCafe/commit/ec5f19ef674f36901de25b71dd570e6b8fa3e09d). The [exact implementation diff](https://github.com/piagua/FloCafe/compare/ec5f19ef674f36901de25b71dd570e6b8fa3e09d...a4af42ce8f94aedda276168c59077e904f2f58f2) shows the 67 changed files, excluding this later documentation-only update.
+
+**Synthetic acceptance example (MXN)**
+
+| Event | Expected cash | Outstanding debt |
+| --- | ---: | ---: |
+| Opening; reject 165 on account with a limit of 100 | 0 | 0 |
+| First bill: 65 cash + 100 on account | 65 | 100 |
+| Cash repayment of 40 | 105 | 60 |
+| Independent approval of repayment reversal | 65 | 100 |
+| Second bill: 165 cash for a suspended customer | 230 | 100 |
+
+The two bills total 330 in sales. Expected and counted cash are 230, with zero variance. Repayment and reversal do not create another sale.
+
+**Validation status (30 December 2026)**
+
+- The three focused credit suites passed **335/335** checks (90 customer credit, 98 policy, 147 checkout).
+- Native Electron and SQLite laboratory checks covered mixed settlement, repayment, independent reversal, suspension and cash reconciliation.
+- Full upstream regression and cross-platform CI are **not yet complete**. The Windows laboratory encountered a pre-existing long command limitation in the full npm test launcher and runtime restrictions. No claim of complete upstream CI or production readiness is made.
+
+**Try the reviewed revision**
+
+Use a disposable development machine or checkout, isolated profiles and fictional data only. Do not connect a live shop database, payment terminal or printer. Follow the [upstream development prerequisites](CONTRIBUTING.md) and [Demo Mode guide](docs/architecture/demo-mode.md).
+
+```sh
+git clone https://github.com/piagua/FloCafe.git flocafe-ar-review
+cd flocafe-ar-review
+git checkout --detach a4af42ce8f94aedda276168c59077e904f2f58f2
+npm ci
+npm --prefix frontend ci
+npm run test:customer-credit
+npm run test:credit-policy
+npm run test:credit-checkout
+```
+
+**Feedback requested:** native ledger and migration design, the handling of credit and cash in settlement, permission pairs and independent reversal, refunds and customer data lifecycle. Please discuss the intended scope in [issue #1448](https://github.com/FreeOpenSourcePOS/FloCafe/issues/1448) before an implementation PR, in accordance with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Español — resumen de revisión
+
+Food Credit permite liquidar total o parcialmente una factura mediante **Fiado** y cobrar posteriormente la deuda sin registrar otra venta.
+
+**Alcance de la primera fase**
+
+- Una sola base SQLite nativa del comercio. La migración 172 amplía el esquema 171, sin otra base ni creación de deudas históricas por inferencia.
+- Límite de crédito, suspensión, saldo pendiente, disponible, tolerancia y vencimiento el día 15 o el último día del mes comercial.
+- Medio de pago Fiado integrado a la caja; permite pagos mixtos y revalida titular, permisos y cupo al confirmar.
+- Abonos en efectivo o transferencia con protección frente a reintentos duplicados, recibos trazables y reversos decididos por otro operador autorizado.
+- Conciliación: el Fiado no aumenta el efectivo esperado. Los abonos en efectivo y las compensaciones se contabilizan una sola vez; las transferencias no afectan el cajón.
+- Integración con clientes, cobro, reportes, permisos, auditoría y los 32 catálogos de idiomas de FloCafe.
+
+Las cuentas por pagar a proveedores, reportes avanzados de cartera, integraciones externas e instaladores quedan fuera de esta primera contribución.
+
+**Documentación de los cambios**
+
+| Tema | Documento técnico en inglés |
+| --- | --- |
+| Base de datos y migraciones | [Customer receivables](docs/architecture/data-and-migrations.md#customer-receivables) |
+| Crédito en el cobro y vencimientos | [Customer credit at checkout](docs/architecture/order-lifecycle.md#customer-credit-at-checkout) |
+| API de abonos, condiciones y reversos | [Bills API](docs/reference/api.md#bills) |
+| Permisos y autorización independiente | [Customer credit](docs/reference/roles-and-permissions.md#customer-credit) |
+| Conciliación y cierre de caja | [Customer credit and cash reconciliation](docs/reference/product-invariants.md#customer-credit-and-cash-reconciliation) |
+| Cambios de código (67 archivos) | [Comparación exacta con la base oficial](https://github.com/piagua/FloCafe/compare/ec5f19ef674f36901de25b71dd570e6b8fa3e09d...a4af42ce8f94aedda276168c59077e904f2f58f2) |
+
+**Ejemplo con datos ficticios (MXN):** dos ventas por 165 cada una; la primera con 65 en efectivo y 100 de Fiado, la segunda en efectivo para un cliente suspendido. El abono de 40 y su reverso autorizado se compensan entre sí. Resultado: ventas 330, efectivo esperado y contado 230, saldo pendiente 100, diferencia cero.
+
+**Pruebas:** 335/335 controles específicos de crédito aprobados. Las comprobaciones de laboratorio en Electron y SQLite respaldan el recorrido descrito. La regresión general y CI multiplataforma siguen pendientes. No es una certificación para producción.
+
+Para reproducir el código, utilizar el [commit revisado](https://github.com/piagua/FloCafe/commit/a4af42ce8f94aedda276168c59077e904f2f58f2) y los comandos de la sección en inglés, exclusivamente con perfiles aislados y datos ficticios.
+
+Se solicita acordar el diseño, la migración, el tratamiento de devoluciones, permisos y conciliación con los mantenedores en el [issue #1448](https://github.com/FreeOpenSourcePOS/FloCafe/issues/1448). Todavía no se propone incorporar el código mediante un Pull Request. La [documentación original de FloCafe en español](docs/i18n/README.es.md) se conserva sin cambios.
+
+---
+
 <p align="center">
   <img src="docs/images/flo-cafe-pos.webp" alt="FloCafe POS screen showing an 8-item café menu, full navigation sidebar, open shift status, and an active customized dine-in order" width="100%">
 </p>
