@@ -258,6 +258,18 @@ The `add_removal_columns` migration adds `product_variants.archived_at`,
 batch id. The rules are in
 [product invariants](../reference/product-invariants.md#deleting-and-archiving-records).
 
+## Customer receivables
+
+The customer account, policy revisions, ledger, charge terms, allocations, reversal requests,
+decisions and compensating movements live in the merchant database. The migration creates empty
+tables and views without inferring debts from earlier bills. A charge references its customer,
+bill, order, payment line and session. Use `customer_credit_balances` for the balance and
+`customer_credit_outstanding` for open charges. A repayment reversal preserves the original receipt
+and allocations. The views exclude reversed repayments when calculating current debt.
+
+Run `npm run test:customer-credit` and `npm run test:credit-policy` to exercise rollback, restore,
+preservation of order labels and concurrent charges.
+
 ## Backup and restore
 
 | Operation | Entry point | Notes |

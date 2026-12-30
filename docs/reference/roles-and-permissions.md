@@ -213,6 +213,18 @@ The non-configurable owner-only permissions listed in [Source of truth](#source-
 editable in the table above; every other row is `configurable: true` in `shared/permissions.ts` and
 can be overridden per role or per user.
 
+### Customer credit
+
+| Operation | Required permissions | Default roles |
+| --- | --- | --- |
+| Charge an account | `payments.take` and `credit.charge` | Owner, manager, cashier |
+| Collect a repayment or request reversal | `payments.take` and `credit.collect` | Owner, manager, cashier |
+| Set limits, grace days and suspension | `customers.maintenance` and `credit.configure` | Owner, manager |
+| Decide a reversal | `customers.maintenance` and `credit.approve` | Owner, manager |
+
+Any one complete pair allows account lookup. The requester cannot approve or reject their own
+request. Approving a reversal does not grant authority to exceed a credit limit.
+
 ## Scope notes
 
 **Delete, archive, and restore.** Each record type uses the permission that already manages it:

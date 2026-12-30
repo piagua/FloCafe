@@ -633,10 +633,19 @@
     },
     {
       "id": "customer-credit",
-      "title": "Customer credit and supplier accounts",
-      "status": "planned",
-      "summary": "Selling on credit and tracking what is owed to suppliers are not built yet.",
+      "title": "Customer credit and repayments",
+      "status": "shipped",
+      "version": "unreleased",
+      "summary": "Set a credit limit in Customers. At checkout, put all or part of the bill on that customer’s account. Record a cash or transfer repayment during an open shift. A different authorized staff member must approve a reversal.",
       "keywords": ["tab", "khata", "pay later"],
+      "code": ["main/routes/customer-credit.ts", "frontend/src/components/pos/CreditAccount.tsx"],
+      "links": ["https://github.com/FreeOpenSourcePOS/FloCafe/issues/1448"]
+    },
+    {
+      "id": "supplier-credit",
+      "title": "Supplier accounts payable",
+      "status": "planned",
+      "summary": "Tracking balances owed to suppliers is not available yet.",
       "links": ["https://github.com/FreeOpenSourcePOS/FloCafe/issues/1448"]
     },
     {

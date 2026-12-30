@@ -39,7 +39,8 @@ import { CheckoutTaxPanel } from '@/components/pos/CheckoutTaxPanel';
 import { DiscountApprovalFields } from '@/components/pos/DiscountApprovalFields';
 import { OrderCoupon, RemovedCouponNotice } from '@/components/pos/OrderCoupon';
 import { useTranslations, useLocale, type AppConfig } from 'use-intl';
-import { PAYMENT_METHODS, type CustomPaymentMethod } from '@/lib/payment-methods';
+import { useCredit, CreditQuote } from './CreditAccount';
+import { PAYMENT_METHODS as BASIC_METHODS, type CustomPaymentMethod } from '@/lib/payment-methods';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useFormatNumber } from '@/hooks/useFormatNumber';
 import { useCurrencyUnitAdapter } from '@/hooks/useCurrencyUnitAdapter';
@@ -193,6 +194,8 @@ function readRestoredPostpaidAttempt(bill: Bill, storageKey: string): PendingPay
   };
 }
 
+const PAYMENT_METHODS = [...BASIC_METHODS, { key: 'customer_credit' as const, icon: Wallet }];
+
 // Must match the conflict thrown by main/routes/bills.ts for a reused key.
 const IDEMPOTENCY_CONFLICT_ERROR =
   'Idempotency-Key was already used for a different payment request';
@@ -234,6 +237,9 @@ export default function PaymentModal({
   const discountMessages = useDiscountMessages();
   const couponsEnabled = useCouponsEnabled();
   const t = useTranslations('pos');
+  const creditT = useTranslations('customerCredit');
+  const [creditRevision, refreshCredit] = useState(0);
+  const credit = useCredit(String(effectiveCustomerId || ''), creditRevision);
   const tExpenses = useTranslations('expenses');
   const locale = useLocale();
   const tCommon = useTranslations('common');
@@ -1121,7 +1127,11 @@ export default function PaymentModal({
       (method) => method.key === payment.method && payment.payment_method_id === undefined,
     );
     const custom = customMethods.find((method) => method.id === payment.payment_method_id);
-    return builtIn ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key]) : custom?.name || tCommon('unknown');
+    return builtIn?.key === 'customer_credit'
+      ? creditT('title')
+      : builtIn
+        ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key])
+        : custom?.name || tCommon('unknown');
   };
 
   const equalShareStateRef = useRef({
@@ -1254,6 +1264,11 @@ export default function PaymentModal({
   const updatePaymentAmount = (idx: number, value: string) => {
     if (attemptLocked || justPaid || billReadOnly) return;
     setPaymentsTouched(true);
+    if (
+      requestFailure?.details.reasonCode === 'payment.invalid' &&
+      requestFailure.details.outcome === 'not_applied'
+    )
+      setRequestFailure(null);
     setAutoFilledSingleIndex(null);
     setAppliedEqualShare((current) => (current?.index === idx ? null : current));
     setPayments((current) =>
@@ -1756,6 +1771,8 @@ export default function PaymentModal({
       lockAttempt(null);
       setPaymentOutcomeUnknown(false);
       setRequestFailure(null);
+      if (attempt.lines.some((line) => line.method === 'customer_credit'))
+        refreshCredit((v) => v + 1);
       setKitchenOverrideRequired(false);
       setActiveCol1Panel((panel) => (panel === 'kitchen-override' ? 'items' : panel));
       if (updatedBill.payment_status !== 'paid') {
@@ -1888,6 +1905,7 @@ export default function PaymentModal({
         non_cash_exceeds_balance: t('paymentAboveBalance'),
         cash_reference_zero_applied: t('paymentCashReferenceZeroApplied'),
         wallet_insufficient: t('paymentWalletInsufficient'),
+        credit_blocked: failure.status === 403 ? creditT('failed') : creditT('blocked'),
         kitchen_undelivered: t('kitchenDeliveryOverridePrompt'),
         idempotency_conflict: t('paymentIdempotencyConflict'),
         payment_method_unavailable: t('paymentMethodUnavailable'),
@@ -1953,6 +1971,7 @@ export default function PaymentModal({
         setPaymentOutcomeUnknown(false);
       } else if (knownNotApplied && payload?.error !== IDEMPOTENCY_CONFLICT_ERROR) {
         lockAttempt(null);
+        if (failure.displayCode === 'credit_blocked') refreshCredit((v) => v + 1);
         setFailure('not_applied');
         toast.error(reasonMessage);
       } else if (failure.trusted && failure.outcome === 'applied') {
@@ -3275,10 +3294,14 @@ export default function PaymentModal({
                 const builtIn = PAYMENT_METHODS.find((method) => method.key === payment.method);
                 const label = tenderLabel(payment);
                 const Icon = builtIn?.icon;
+                const isCredit = payment.method === 'customer_credit';
+                if (isCredit && !credit?.canCharge && !payment.amount) return null;
                 const isFocused = amountTarget?.kind === 'payment' && amountTarget.index === idx;
                 const isAppliedShare = appliedEqualShare?.index === idx;
                 const isAllocated = (parseFloat(payment.amount) || 0) > 0 || isAppliedShare;
-                const rowDisabled = controlsDisabled;
+                const rowDisabled =
+                  controlsDisabled ||
+                  (isCredit && !payment.amount && !credit?.quote?.availableMinor);
                 const rowClasses = getTenderRowClasses({
                   isFocused,
                   isAllocated,
@@ -3286,6 +3309,7 @@ export default function PaymentModal({
                 });
                 return (
                   <div key={payment.method} className="space-y-0.5">
+                    {isCredit && <CreditQuote credit={credit} minorFactor={minorFactor} />}
                     <div className="flex min-h-12">
                       <button
                         type="button"
@@ -3295,7 +3319,7 @@ export default function PaymentModal({
                         className={`touch-target w-32 shrink-0 justify-start gap-2 rounded-s-xl border px-3 text-sm font-semibold transition-colors sm:w-36 ${rowClasses.buttonClass}`}
                       >
                         {Icon && <Icon size={15} />}
-                        <span className="truncate">{label}</span>
+                        <span className="whitespace-normal wrap-anywhere">{label}</span>
                       </button>
                       <div
                         className={`flex min-w-0 flex-1 items-center rounded-e-xl border border-s-0 transition-colors ${rowClasses.inputBoxClass}`}
@@ -3305,7 +3329,7 @@ export default function PaymentModal({
                         </span>
                         <input
                           type="number"
-                          aria-label={`${label} amount`}
+                          aria-label={`${label} ${creditT('amount')}`}
                           value={payment.amount}
                           disabled={rowDisabled}
                           onFocus={() => setAmountTarget({ kind: 'payment', index: idx })}
@@ -3395,7 +3419,7 @@ export default function PaymentModal({
                             onClick={() => handleTenderButtonClick(idx)}
                             className={`touch-target w-32 shrink-0 justify-start gap-2 rounded-s-xl border px-3 text-sm font-semibold transition-colors sm:w-36 ${rowClasses.buttonClass}`}
                           >
-                            <span className="truncate">{label}</span>
+                            <span className="whitespace-normal wrap-anywhere">{label}</span>
                           </button>
                           <div
                             className={`flex min-w-0 flex-1 items-center rounded-e-xl border border-s-0 transition-colors ${rowClasses.inputBoxClass}`}
@@ -3405,7 +3429,7 @@ export default function PaymentModal({
                             </span>
                             <input
                               type="number"
-                              aria-label={`${label} amount`}
+                              aria-label={`${label} ${creditT('amount')}`}
                               value={payment.amount}
                               disabled={rowDisabled}
                               onFocus={() => setAmountTarget({ kind: 'payment', index: idx })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useReportPaymentLabel } from '@/hooks/useReportPaymentLabel';
 import { useTranslations } from 'use-intl';
 import { Card } from '@/components/ui/card';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
@@ -16,6 +17,7 @@ function Kpi({ label, value }: { label: string; value: string }) {
 
 /** KPI cards and the payment-method split for one staff member's collected sales. */
 export function MyReportKpis({ summary }: { summary: MyReportSummary }) {
+  const reportPaymentLabel = useReportPaymentLabel();
   const t = useTranslations('myReports');
   const tDashboard = useTranslations('dashboard');
   const fmt = useFormatCurrency();
@@ -38,7 +40,7 @@ export function MyReportKpis({ summary }: { summary: MyReportSummary }) {
         <ul className="divide-border divide-y text-sm">
           {summary.payment_methods.map((m) => (
             <li key={m.method} className="flex justify-between py-2">
-              <span>{m.method}</span>
+              <span>{reportPaymentLabel(m.method)}</span>
               <span className="tabular-nums">{money(m.total_cents)}</span>
             </li>
           ))}

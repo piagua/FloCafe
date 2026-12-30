@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuthStore } from '@/store/auth';
 import api from '@/lib/api';
+import { useReportPaymentLabel } from '@/hooks/useReportPaymentLabel';
 import { useLocale, useTranslations } from 'use-intl';
 import toast from 'react-hot-toast';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
@@ -144,7 +145,7 @@ export function useCashClose() {
   const tCommon = useTranslations('common');
   const tPrint = useTranslations('print');
   const tProducts = useTranslations('products');
-  const tSettings = useTranslations('settings');
+  const reportPaymentLabel = useReportPaymentLabel();
   const locale = useLocale();
   const fmt = useFormatCurrency();
   const timeZone = currentTenant?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -529,18 +530,7 @@ export function useCashClose() {
           varianceExact: t('varianceExact'),
           varianceShort: t('varianceShort'),
           varianceOver: t('varianceOver'),
-          paymentMethod: (method) => {
-            switch (method.toLowerCase()) {
-              case 'cash':
-                return tSettings('paymentMethodCash');
-              case 'card':
-                return tSettings('paymentMethodCard');
-              case 'upi':
-                return tSettings('paymentMethodUpi');
-              default:
-                return method;
-            }
-          },
+          paymentMethod: reportPaymentLabel,
           salesSummary: t('salesSummary'),
           paymentBreakdown: t('paymentBreakdown'),
           drawerReconciliation: t('drawerReconciliation'),

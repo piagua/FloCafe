@@ -34,6 +34,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { useReportPaymentLabel } from '@/hooks/useReportPaymentLabel';
 import { useTranslations, useLocale, type AppConfig } from 'use-intl';
 import { Ltr } from '@/components/layout/Ltr';
 import { CashCloseModal } from '@/components/dashboard/CashCloseModal';
@@ -235,20 +236,12 @@ const orderStatusColor: Record<string, string> = {
 };
 
 type OrdersKey = keyof AppConfig['Messages']['orders'];
-type PosKey = keyof AppConfig['Messages']['pos'];
-
-// Built-in payment method label keys mapped to typed `pos` leaf keys.
-const BUILT_IN_PAYMENT_KEYS = {
-  cash: 'methodCash',
-  card: 'methodCard',
-} as const satisfies Record<'cash' | 'card', PosKey>;
-
 export default function DashboardPage() {
   const searchParams = useSearchParams();
   const { currentTenant } = useAuthStore();
   const t = useTranslations('dashboard');
   const tCommon = useTranslations('common');
-  const tPos = useTranslations('pos');
+  const reportPaymentLabel = useReportPaymentLabel();
   const tOrders = useTranslations('orders');
   const tProducts = useTranslations('products');
   const tSettings = useTranslations('settings');
@@ -1405,11 +1398,7 @@ export default function DashboardPage() {
                     {paymentMethods.map((pm) => {
                       const meta = PAYMENT_METHODS.find((m) => m.key === pm.method);
                       const Icon = meta?.icon ?? Wallet;
-                      const label = meta
-                        ? tPos(BUILT_IN_PAYMENT_KEYS[meta.key])
-                        : pm.method === 'wallet'
-                          ? tPos('methodWallet')
-                          : String(pm.method || tCommon('unknown'));
+                      const label = reportPaymentLabel(pm.method || tCommon('unknown'));
                       const percent =
                         paymentMethodsTotal > 0
                           ? Math.max(

@@ -1,4 +1,5 @@
 'use client';
+import { useReportPaymentLabel } from '@/hooks/useReportPaymentLabel';
 import { useTranslations } from 'use-intl';
 import { useVariancePolicy } from '@/hooks/useVariancePolicy';
 import { Ltr } from '@/components/layout/Ltr';
@@ -102,6 +103,7 @@ export function CashCloseModal({
     sendWhatsAppReport,
     whatsappCountry,
   } = model;
+  const reportPaymentLabel = useReportPaymentLabel();
   const tPos = useTranslations('pos');
   const tVariance = useTranslations('cashVariance');
   const { previewFlag } = useVariancePolicy(closeOpen);
@@ -420,7 +422,9 @@ export function CashCloseModal({
                               key={pm.method}
                               className="flex items-center justify-between px-3 py-2 text-sm"
                             >
-                              <span className="text-foreground">{pm.method}</span>
+                              <span className="text-foreground">
+                                {reportPaymentLabel(pm.method)}
+                              </span>
                               <span className="text-muted-foreground">
                                 {/* paymentMethods[].total is display MAJOR units — do NOT divide. */}
                                 <Ltr>{fmt(pm.total)}</Ltr>
@@ -638,6 +642,10 @@ export function CashCloseModal({
                 <CashCloseTicketPreview
                   z={{
                     ...closedZ,
+                    payment_methods: closedZ.payment_methods.map((row) => ({
+                      ...row,
+                      method: reportPaymentLabel(row.method),
+                    })),
                     tax_components:
                       closedZ.tax_components as CashCloseTicketPreviewProps['z']['tax_components'],
                   }}

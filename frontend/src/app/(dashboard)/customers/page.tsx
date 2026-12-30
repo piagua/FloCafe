@@ -2,6 +2,7 @@
 
 import BirthdayPerkSetting from '@/components/customers/BirthdayPerkSetting';
 import BirthdaysThisWeek from '@/components/customers/BirthdaysThisWeek';
+import { CreditAccount } from '@/components/pos/CreditAccount';
 import CustomerProfileSection from '@/components/pos/CustomerProfileSection';
 import { useCustomerProfileForm } from '@/hooks/use-customer-profile-form';
 import { useState, useEffect, Suspense } from 'react';
@@ -478,6 +479,16 @@ export default function CustomersPage() {
                   )}
                 </td>
                 <td className="p-4 text-center">
+                  {(
+                    [
+                      'credit.charge',
+                      'credit.configure',
+                      'credit.collect',
+                      'credit.approve',
+                    ] as const
+                  ).some((perm) => tenantCan(currentTenant, perm)) && (
+                    <CreditAccount customer={String(c.id)} name={c.name} />
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"

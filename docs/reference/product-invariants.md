@@ -193,6 +193,22 @@ changing a shipped default, does not need this entry updated, but does need
 
 ---
 
+## Customer credit and cash reconciliation
+
+**Rule.** A credit line settles part or all of a sale without increasing cash. A cash repayment
+increases expected cash once. A transfer leaves the drawer unchanged. Approval of a cash
+repayment reversal records the opposite movement. The original sale remains in its business day.
+
+**Reason.** Counting both the credit sale and later repayment as cash would overstate the drawer.
+
+**Enforced by** `main/routes/bills.ts`, `main/routes/customer-credit.ts` and the ledger guards in
+`main/customer-credit-integration-schema.ts`.
+
+**How to verify.** Run `npm run test:credit-checkout`. The X report must match the expected cash
+and the day closure must reconcile with zero variance.
+
+**Change policy.** Review payment, drawer and closure behavior together before changing this rule.
+
 ## Applied charge snapshots stay with existing orders
 
 **Rule:** Disabling or removing a charge definition affects new orders only. A charge already

@@ -339,13 +339,21 @@ Once any check holds money, only the chosen check changes, by exactly what the o
 checks stay unchanged. A refunded check, or every check paid, refuses the addition. The API reference
 documents split eligibility and limits.
 
+### Customer credit at checkout
+
+A credit payment requires a customer account, a matching customer ID, an open session and a
+sufficient available limit. Charges fall due on the 15th or the last day of the business month,
+whichever comes next including the current date. The charge retains its grace period. Suspension
+or an overdue balance blocks new credit while ordinary cash payments remain available.
+Use the [bill routes](../reference/api.md#bills) for repayments and reversal requests.
+
 ## Payments
 
 `POST /api/bills/:id/payment` takes one payment line; `POST /api/bills/:id/payments` takes up to 100
 lines and applies them in a single transaction. Both require the payment permission and read the
 same fields:
 
-- `method`: `cash`, `card`, `wallet`, or an active configured method, resolved by name or explicitly
+- `method`: `cash`, `card`, `wallet`, `customer_credit`, or an active configured method, resolved by name or explicitly
   as `{ method: 'custom', payment_method_id }`. An inactive or unknown method is a `400`.
 - `amount`: a number in major units with no more decimal places than the currency allows. A
   single-line payment may omit it to settle the remaining balance; a multi-line batch requires every

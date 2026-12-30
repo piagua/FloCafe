@@ -157,6 +157,7 @@ export const AUDIT_ACTIONS = {
   'recipe.deleted': action('inventory', 'notable', 'menu.product.updated'),
 
   // Customers
+  'customer.reviewed': action('customers', 'info'),
   'customer.created': action('customers', 'info', 'customer.created'),
   'customer.updated': action('customers', 'info', 'customer.updated'),
   'customer.imported': action('customers', 'notable', 'customer.updated'),

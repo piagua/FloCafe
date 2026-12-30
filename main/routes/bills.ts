@@ -165,7 +165,11 @@ import { birthdayCashbackMultiplier, customerWithoutProfile } from '../services/
 import { emitDomainEvent } from '../services/domain-events';
 import { orderTableName } from '../services/order-table-name';
 
+import { quoteCredit, creditBusinessDate } from '../customer-credit-policy';
+import { postCustomerCredit } from '../customer-credit';
+import { creditRoutes, creditAllowed, requireCreditCharge } from './customer-credit';
 const router = Router();
+router.use(creditRoutes);
 router.use(billRetentionRoutes);
 router.use(billSplitUndoRoutes);
 
@@ -198,7 +202,7 @@ function structuredBillFailure(
   }
   const responseDisplayCode =
     capturePoint === 'fc.backend.payment.create.validation' &&
-    displayCode === 'card_transaction_id_required'
+    (displayCode === 'card_transaction_id_required' || displayCode === 'credit_blocked')
       ? displayCode
       : failure.facts.display_code;
   return {
@@ -2514,75 +2518,16 @@ interface PaymentInput {
 
 // A payment request is prepared and fully validated before any ledger or bill
 // writes. Both endpoints use this one atomic path.
-const PAYMENT_METHODS = new Set(['cash', 'card', 'wallet']);
+const PAYMENT_METHODS = new Set(['cash', 'card', 'wallet', 'customer_credit']);
 const MAX_PAYMENT_LINES = 100;
 const MAX_PAYMENT_METADATA_BYTES = 8192;
-const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
-
-function canonicalizePaymentRequest(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalizePaymentRequest).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value as Record<string, unknown>)
-      .sort()
-      .map(
-        (key) =>
-          `${JSON.stringify(key)}:${canonicalizePaymentRequest((value as Record<string, unknown>)[key])}`,
-      )
-      .join(',')}}`;
-  }
-  if (value === undefined) return 'undefined';
-  return JSON.stringify(value);
-}
-
-function paymentRequestHash(billId: string, payments: unknown, customerId: unknown): string {
-  return createHash('sha256')
-    .update(canonicalizePaymentRequest({ billId, payments, customer_id: customerId }))
-    .digest('hex');
-}
-
-function paymentIdempotencyKey(req: Request): string | null {
-  const supplied = req.get('Idempotency-Key')?.trim();
-  if (!supplied) return null;
-  if (supplied.length > MAX_IDEMPOTENCY_KEY_LENGTH || !/^[\x21-\x7e]+$/.test(supplied)) {
-    throw Object.assign(new Error('Idempotency-Key is invalid or too long'), { statusCode: 400 });
-  }
-  return supplied;
-}
-
-export function paymentAmountMinorUnits(
-  value: unknown,
-  currency: string,
-  label = 'Payment amount',
-): number {
-  if (typeof value !== 'number' && typeof value !== 'string') {
-    throw Object.assign(new Error(`${label} must be a finite number greater than zero`), {
-      statusCode: 400,
-    });
-  }
-  const decimals = getCurrencyFractionDigits(currency);
-  const factor = getCurrencyMinorUnitFactor(currency);
-  const text = String(value).trim();
-  const pattern = decimals === 0 ? /^\d+$/ : new RegExp(`^\\d+(?:\\.\\d{1,${decimals}})?$`);
-  if (!pattern.test(text)) {
-    const decDesc = decimals === 0 ? 'without decimals' : `with at most ${decimals} decimal places`;
-    throw Object.assign(
-      new Error(`${label} must be a finite number greater than zero ${decDesc}`),
-      { statusCode: 400 },
-    );
-  }
-  const parsed = Number(text);
-  const minorUnits = Math.round(parsed * factor);
-  if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isSafeInteger(minorUnits)) {
-    throw Object.assign(new Error(`${label} must be a finite number greater than zero`), {
-      statusCode: 400,
-    });
-  }
-  return minorUnits;
-}
-
-export function paymentAmountCents(value: unknown, label = 'Payment amount'): number {
-  return paymentAmountMinorUnits(value, 'USD', label);
-}
+import {
+  canonicalizePaymentRequest,
+  paymentRequestHash,
+  paymentIdempotencyKey,
+  paymentAmountMinorUnits,
+} from './bill-payment-input';
+export { paymentAmountMinorUnits, paymentAmountCents } from './bill-payment-input';
 
 interface PreparedPayment {
   payment: PaymentInput;
@@ -2772,6 +2717,15 @@ function preparePaymentBatch(
       'Payment customer does not match the bill customer',
       'customer_mismatch',
     );
+  }
+  if (
+    resolvedPayments.some(
+      (p) =>
+        p.method === 'customer_credit' &&
+        (p.payment_method_id !== undefined || p.transaction_id !== undefined),
+    )
+  ) {
+    throw paymentValidationError('Reserved credit method', 'credit_blocked');
   }
   const usesWallet = resolvedPayments.some((payment) => payment.method === 'wallet');
   if (usesWallet && !associatedCustomerId) {
@@ -3517,6 +3471,25 @@ function applyPaymentBatch(
   );
   const currency = getTenantCurrency();
   const minorFactor = getCurrencyMinorUnitFactor(currency);
+  const creditLines = prepared.filter(({ payment }) => payment.method === 'customer_credit');
+  const credit = creditLines[0];
+  const creditActor = String(idempotencyUserId || '');
+  if (credit) {
+    if (
+      creditLines.length !== 1 ||
+      !idempotencyKey ||
+      !effectiveCustomerId ||
+      String(bodyCustomerId || '') !== effectiveCustomerId ||
+      !creditAllowed(creditActor, 'charge')
+    ) {
+      throw paymentValidationError('Invalid credit authorization', 'credit_blocked', 403);
+    }
+    credit.payment.transaction_id =
+      'ar-' +
+      createHash('sha256')
+        .update(JSON.stringify([creditActor, idempotencyKey]))
+        .digest('hex');
+  }
   const totalAppliedCents = prepared.reduce((sum, line) => sum + line.amountCents, 0);
   const oldPaidCents = Math.round(Number(bill.paid_amount || 0) * minorFactor);
   const totalCents = Math.round(Number(bill.total || 0) * minorFactor);
@@ -3585,6 +3558,27 @@ function applyPaymentBatch(
     changedAt,
     billId,
   );
+  if (credit && effectiveCustomerId) {
+    const session = getOpenSession(db, creditActor);
+    if (!session) throw paymentValidationError('Open session required', 'credit_blocked', 409);
+    try {
+      const line = credit.payment.transaction_id!;
+      const q = quoteCredit(creditActor, effectiveCustomerId, currency, credit.amountCents);
+      if (!q.allowed) throw new Error('Credit blocked');
+      postCustomerCredit({
+        actor: creditActor,
+        customer: effectiveCustomerId,
+        session: session.id,
+        key: line,
+        currency,
+        amountMinor: credit.amountCents,
+        date: creditBusinessDate(),
+        source: { kind: 'charge', order: bill.order_id, bill: bill.id, line, due: q.due },
+      });
+    } catch {
+      throw paymentValidationError('Credit not authorized', 'credit_blocked', 409);
+    }
+  }
   reconcileRiderCash(db, bill.order_id, String(idempotencyUserId || ''));
   const recordedAmount = prepared.reduce((sum, line) => sum + line.amountCents, 0) / minorFactor;
   const methods = prepared.map((line) => ({
@@ -3674,6 +3668,7 @@ const inFlightPaymentAttempts = new Map<string, InFlightPaymentAttempt>();
 router.post(
   '/:id/payment',
   requirePermission('payments.take'),
+  requireCreditCharge(structuredBillFailure),
   asyncHandler(async (req: Request, res: Response) => {
     let operationCommitted = false;
     let inFlightKey: string | null = null;
@@ -3926,6 +3921,7 @@ router.post(
 router.post(
   '/:id/payments',
   requirePermission('payments.take'),
+  requireCreditCharge(structuredBillFailure),
   asyncHandler(async (req: Request, res: Response) => {
     let operationCommitted = false;
     let inFlightKey: string | null = null;

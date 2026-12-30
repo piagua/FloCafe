@@ -80,6 +80,15 @@ export function insertCashDrawerMovement(db: CashDrawerDb, input: CashDrawerMove
 
 /** Why a movement that a ledger owns cannot be voided by hand, or null when it can. */
 export function ledgerOwnedMovementError(db: CashDrawerDb, id: number): string | null {
+  if (
+    db
+      .prepare(
+        'SELECT 1 FROM customer_ledger_entries WHERE drawer_movement_id=? UNION ALL SELECT 1 FROM customer_repayment_reversals WHERE movement_id=?',
+      )
+      .get(id, id)
+  ) {
+    return 'Reverse this payment through the customer ledger';
+  }
   // Money moved by an expense entry or rider cash is corrected through its own
   // ledger: the reversal writes the offsetting row and keeps the link.
   if (db.prepare('SELECT 1 FROM expense_payments WHERE cash_movement_id = ? LIMIT 1').get(id)) {

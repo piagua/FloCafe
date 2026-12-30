@@ -46,6 +46,34 @@ const ALL_STAFF = ROLE_ACCESS.allStaff;
  */
 export const PERMISSION_DEFINITIONS = [
   {
+    id: 'credit.charge',
+    area: 'customers',
+    defaultRoles: OWNER_MANAGER_CASHIER,
+    configurable: true,
+    risk: 'sensitive',
+  },
+  {
+    id: 'credit.collect',
+    area: 'customers',
+    defaultRoles: OWNER_MANAGER_CASHIER,
+    configurable: true,
+    risk: 'sensitive',
+  },
+  {
+    id: 'credit.configure',
+    area: 'customers',
+    defaultRoles: OWNER_MANAGER,
+    configurable: true,
+    risk: 'sensitive',
+  },
+  {
+    id: 'credit.approve',
+    area: 'customers',
+    defaultRoles: OWNER_MANAGER,
+    configurable: true,
+    risk: 'sensitive',
+  },
+  {
     id: 'pos.use',
     area: 'orders',
     defaultRoles: OWNER_MANAGER_CASHIER,
